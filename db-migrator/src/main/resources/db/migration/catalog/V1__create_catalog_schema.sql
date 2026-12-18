@@ -1,0 +1,189 @@
+CREATE TABLE CATALOG.CATEGORY (
+    ID              RAW(16)             DEFAULT SYS_GUID()  NOT NULL,
+    PARENT_ID       RAW(16)                                     NULL,
+    NAME            VARCHAR2(150 CHAR)                      NOT NULL,
+    SLUG            VARCHAR2(200 CHAR)                      NOT NULL,
+    DISPLAY_ORDER   NUMBER(10,0)        DEFAULT 0           NOT NULL,
+    IS_ACTIVE       NUMBER(1)           DEFAULT 1           NOT NULL,
+
+    CREATED_AT      TIMESTAMP(6) WITH TIME ZONE     DEFAULT SYSTIMESTAMP NOT NULL,
+    CREATED_BY      RAW(16)                                                 NULL,
+    UPDATED_AT      TIMESTAMP(6) WITH TIME ZONE                             NULL,
+    UPDATED_BY      RAW(16)                                                 NULL,
+    DELETED_AT      TIMESTAMP(6) WITH TIME ZONE                             NULL,
+
+    CONSTRAINT PK_CATEGORY              PRIMARY KEY (ID),
+    CONSTRAINT UQ_CATEGORY_SLUG         UNIQUE      (SLUG),
+    CONSTRAINT FK_CATEGORY_CATEGORY     FOREIGN KEY (PARENT_ID) REFERENCES CATALOG.CATEGORY (ID),
+    CONSTRAINT CK_CATEGORY_IS_ACTIVE    CHECK       (IS_ACTIVE IN (0,1))
+);
+
+CREATE INDEX IDX_CATEGORY_PARENT ON CATALOG.CATEGORY (PARENT_ID);
+
+CREATE TABLE CATALOG.BRAND (
+    ID          RAW(16)             DEFAULT SYS_GUID()  NOT NULL,
+    NAME        VARCHAR2(150 CHAR)                      NOT NULL,
+    SLUG        VARCHAR2(200 CHAR)                      NOT NULL,
+    LOGO_URL    VARCHAR2(500 CHAR)                          NULL,
+    IS_ACTIVE   NUMBER(1)           DEFAULT 1           NOT NULL,
+
+    CREATED_AT      TIMESTAMP(6) WITH TIME ZONE     DEFAULT SYSTIMESTAMP NOT NULL,
+    CREATED_BY      RAW(16)                                                 NULL,
+    UPDATED_AT      TIMESTAMP(6) WITH TIME ZONE                             NULL,
+    UPDATED_BY      RAW(16)                                                 NULL,
+    DELETED_AT      TIMESTAMP(6) WITH TIME ZONE                             NULL,
+
+    CONSTRAINT PK_BRAND             PRIMARY KEY (ID),
+    CONSTRAINT UQ_BRAND_NAME        UNIQUE      (NAME),
+    CONSTRAINT UQ_BRAND_SLUG        UNIQUE      (SLUG),
+    CONSTRAINT CK_BRAND_IS_ACTIVE   CHECK       (IS_ACTIVE IN (0,1))
+);
+
+CREATE TABLE CATALOG.ATTRIBUTE (
+    ID                      RAW(16)             DEFAULT SYS_GUID()  NOT NULL,
+    NAME                    VARCHAR2(100 CHAR)                      NOT NULL,
+    CODE                    VARCHAR2(100 CHAR)                      NOT NULL,
+    DATA_TYPE               VARCHAR2(20  CHAR)                      NOT NULL,
+    IS_VARIANT_DEFINING     NUMBER(1)           DEFAULT 0           NOT NULL,
+
+    CREATED_AT      TIMESTAMP(6) WITH TIME ZONE     DEFAULT SYSTIMESTAMP NOT NULL,
+    CREATED_BY      RAW(16)                                                 NULL,
+    UPDATED_AT      TIMESTAMP(6) WITH TIME ZONE                             NULL,
+    UPDATED_BY      RAW(16)                                                 NULL,
+    DELETED_AT      TIMESTAMP(6) WITH TIME ZONE                             NULL,
+
+    CONSTRAINT PK_ATTRIBUTE                     PRIMARY KEY (ID),
+    CONSTRAINT UQ_ATTRIBUTE_CODE                UNIQUE      (CODE),
+    CONSTRAINT CK_ATTRIBUTE_DATA_TYPE           CHECK       (DATA_TYPE IN ('TEXT','NUMBER','BOOLEAN','ENUM_VALUE')),
+    CONSTRAINT CK_ATTRIBUTE_IS_VARIANT_DEFINING CHECK       (IS_VARIANT_DEFINING IN (0,1))
+);
+
+CREATE TABLE CATALOG.PRODUCT (
+    ID              RAW(16)             DEFAULT SYS_GUID()  NOT NULL,
+    CATEGORY_ID     RAW(16)                                 NOT NULL,
+    BRAND_ID        RAW(16)                                     NULL,
+    VENDOR_REF_ID   RAW(16)                                     NULL,
+    TITLE           VARCHAR2(300 CHAR)                      NOT NULL,
+    SLUG            VARCHAR2(350 CHAR)                      NOT NULL,
+    DESCRIPTION     CLOB                                        NULL,
+    STATUS          VARCHAR2(20  CHAR)  DEFAULT 'DRAFT'     NOT NULL,
+    VERSION         NUMBER(10,0)        DEFAULT 0           NOT NULL,
+
+    CREATED_AT      TIMESTAMP(6) WITH TIME ZONE     DEFAULT SYSTIMESTAMP NOT NULL,
+    CREATED_BY      RAW(16)                                                 NULL,
+    UPDATED_AT      TIMESTAMP(6) WITH TIME ZONE                             NULL,
+    UPDATED_BY      RAW(16)                                                 NULL,
+    DELETED_AT      TIMESTAMP(6) WITH TIME ZONE                             NULL,
+
+    CONSTRAINT PK_PRODUCT               PRIMARY KEY (ID),
+    CONSTRAINT UQ_PRODUCT_SLUG          UNIQUE      (SLUG),
+    CONSTRAINT FK_PRODUCT_CATEGORY      FOREIGN KEY (CATEGORY_ID) REFERENCES CATALOG.CATEGORY (ID),
+    CONSTRAINT FK_PRODUCT_BRAND         FOREIGN KEY (BRAND_ID)    REFERENCES CATALOG.BRAND    (ID),
+    CONSTRAINT CK_PRODUCT_STATUS        CHECK       (STATUS IN ('DRAFT','PENDING_APPROVAL','PUBLISHED','ARCHIVED'))
+);
+
+CREATE INDEX IDX_PRODUCT_CATEGORY        ON CATALOG.PRODUCT (CATEGORY_ID);
+
+CREATE INDEX IDX_PRODUCT_VENDOR_REF      ON CATALOG.PRODUCT (VENDOR_REF_ID);
+CREATE INDEX IDX_PRODUCT_STATUS_CATEGORY ON CATALOG.PRODUCT (STATUS, CATEGORY_ID);
+
+CREATE TABLE CATALOG.ATTRIBUTE_VALUE (
+    ID              RAW(16)             DEFAULT SYS_GUID()  NOT NULL,
+    PRODUCT_ID      RAW(16)                                 NOT NULL,
+    ATTRIBUTE_ID    RAW(16)                                 NOT NULL,
+    VALUE_TEXT      VARCHAR2(500 CHAR)                          NULL,
+    VALUE_NUMBER    NUMBER(19,4)                                NULL,
+    VALUE_BOOLEAN   NUMBER(1)                                   NULL,
+
+    CONSTRAINT PK_ATTRIBUTE_VALUE           PRIMARY KEY (ID),
+    CONSTRAINT UQ_ATTRIBUTE_VALUE           UNIQUE      (PRODUCT_ID, ATTRIBUTE_ID),
+    CONSTRAINT FK_ATTRIBUTE_VALUE_PRODUCT   FOREIGN KEY (PRODUCT_ID)   REFERENCES CATALOG.PRODUCT   (ID),
+    CONSTRAINT FK_ATTRIBUTE_VALUE_ATTRIBUTE FOREIGN KEY (ATTRIBUTE_ID) REFERENCES CATALOG.ATTRIBUTE (ID),
+
+    CONSTRAINT CK_ATTRIBUTE_VALUE_BOOLEAN   CHECK       (VALUE_BOOLEAN IS NULL OR VALUE_BOOLEAN IN (0,1))
+);
+
+CREATE INDEX IDX_ATTR_VALUE_PRODUCT ON CATALOG.ATTRIBUTE_VALUE (PRODUCT_ID);
+
+CREATE TABLE CATALOG.VARIANT (
+    ID                      RAW(16)             DEFAULT SYS_GUID()  NOT NULL,
+    PRODUCT_ID              RAW(16)                                 NOT NULL,
+    SKU                     VARCHAR2(64  CHAR)                      NOT NULL,
+    VARIANT_ATTRIBUTES      JSON                                    NOT NULL,
+    BASE_PRICE_AMOUNT       NUMBER(19,0)                            NOT NULL,
+    BASE_PRICE_CURRENCY     VARCHAR2(3   CHAR)  DEFAULT 'IRR'       NOT NULL,
+    IS_ACTIVE               NUMBER(1)           DEFAULT 1           NOT NULL,
+
+    CREATED_AT      TIMESTAMP(6) WITH TIME ZONE     DEFAULT SYSTIMESTAMP NOT NULL,
+    CREATED_BY      RAW(16)                                                 NULL,
+    UPDATED_AT      TIMESTAMP(6) WITH TIME ZONE                             NULL,
+    UPDATED_BY      RAW(16)                                                 NULL,
+    DELETED_AT      TIMESTAMP(6) WITH TIME ZONE                             NULL,
+
+    CONSTRAINT PK_VARIANT               PRIMARY KEY (ID),
+    CONSTRAINT UQ_VARIANT_SKU           UNIQUE      (SKU),
+    CONSTRAINT FK_VARIANT_PRODUCT       FOREIGN KEY (PRODUCT_ID) REFERENCES CATALOG.PRODUCT (ID),
+    CONSTRAINT CK_VARIANT_IS_ACTIVE     CHECK       (IS_ACTIVE IN (0,1))
+);
+
+CREATE INDEX IDX_VARIANT_PRODUCT ON CATALOG.VARIANT (PRODUCT_ID);
+
+CREATE TABLE CATALOG.PRODUCT_IMAGE (
+    ID              RAW(16)             DEFAULT SYS_GUID()  NOT NULL,
+    PRODUCT_ID      RAW(16)                                 NOT NULL,
+    URL             VARCHAR2(500 CHAR)                      NOT NULL,
+    DISPLAY_ORDER   NUMBER(10,0)        DEFAULT 0           NOT NULL,
+    IS_PRIMARY      NUMBER(1)           DEFAULT 0           NOT NULL,
+
+    CONSTRAINT PK_PRODUCT_IMAGE             PRIMARY KEY (ID),
+    CONSTRAINT FK_PRODUCT_IMAGE_PRODUCT     FOREIGN KEY (PRODUCT_ID) REFERENCES CATALOG.PRODUCT (ID),
+    CONSTRAINT CK_PRODUCT_IMAGE_IS_PRIMARY  CHECK       (IS_PRIMARY IN (0,1))
+);
+
+CREATE INDEX IDX_PRODUCT_IMAGE_PRODUCT ON CATALOG.PRODUCT_IMAGE (PRODUCT_ID);
+
+CREATE TABLE CATALOG.PRODUCT_TRANSLATION (
+    ID          RAW(16)             DEFAULT SYS_GUID()  NOT NULL,
+    PRODUCT_ID  RAW(16)                                 NOT NULL,
+    LOCALE_CODE VARCHAR2(10  CHAR)                      NOT NULL,
+    TITLE       VARCHAR2(300 CHAR)                      NOT NULL,
+    DESCRIPTION CLOB                                        NULL,
+
+    CONSTRAINT PK_PRODUCT_TRANSLATION               PRIMARY KEY (ID),
+    CONSTRAINT UQ_PRODUCT_TRANSLATION_PROD_LOCALE   UNIQUE      (PRODUCT_ID, LOCALE_CODE),
+    CONSTRAINT FK_PRODUCT_TRANSLATION_PRODUCT       FOREIGN KEY (PRODUCT_ID) REFERENCES CATALOG.PRODUCT (ID)
+);
+
+CREATE TABLE CATALOG.CATEGORY_TRANSLATION (
+    ID          RAW(16)             DEFAULT SYS_GUID()  NOT NULL,
+    CATEGORY_ID RAW(16)                                 NOT NULL,
+    LOCALE_CODE VARCHAR2(10  CHAR)                      NOT NULL,
+    NAME        VARCHAR2(150 CHAR)                      NOT NULL,
+
+    CONSTRAINT PK_CATEGORY_TRANSLATION              PRIMARY KEY (ID),
+    CONSTRAINT UQ_CATEGORY_TRANSLATION_CAT_LOCALE   UNIQUE      (CATEGORY_ID, LOCALE_CODE),
+    CONSTRAINT FK_CATEGORY_TRANSLATION_CATEGORY     FOREIGN KEY (CATEGORY_ID) REFERENCES CATALOG.CATEGORY (ID)
+);
+
+CREATE TABLE CATALOG.BRAND_TRANSLATION (
+    ID          RAW(16)             DEFAULT SYS_GUID()  NOT NULL,
+    BRAND_ID    RAW(16)                                 NOT NULL,
+    LOCALE_CODE VARCHAR2(10  CHAR)                      NOT NULL,
+    NAME        VARCHAR2(150 CHAR)                      NOT NULL,
+
+    CONSTRAINT PK_BRAND_TRANSLATION                 PRIMARY KEY (ID),
+    CONSTRAINT UQ_BRAND_TRANSLATION_BRAND_LOCALE    UNIQUE      (BRAND_ID, LOCALE_CODE),
+    CONSTRAINT FK_BRAND_TRANSLATION_BRAND           FOREIGN KEY (BRAND_ID) REFERENCES CATALOG.BRAND (ID)
+);
+
+CREATE TABLE CATALOG.CURRENCY_EXCHANGE_RATE (
+    ID              RAW(16)                         DEFAULT SYS_GUID()  NOT NULL,
+    BASE_CURRENCY   VARCHAR2(3   CHAR)              DEFAULT 'IRR'       NOT NULL,
+    TARGET_CURRENCY VARCHAR2(3   CHAR)                                  NOT NULL,
+    RATE            NUMBER(19,6)                                        NOT NULL,
+    EFFECTIVE_AT    TIMESTAMP(6)                                        NOT NULL,
+
+    CONSTRAINT PK_CURRENCY_EXCHANGE_RATE            PRIMARY KEY (ID),
+    CONSTRAINT UQ_CURRENCY_RATE_PAIR_EFFECTIVE      UNIQUE      (TARGET_CURRENCY, EFFECTIVE_AT)
+);
+

@@ -1,0 +1,64 @@
+{
+  "name": "Daily Sales Report",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": { "interval": [{ "field": "hours", "hoursInterval": 24 }] }
+      },
+      "name": "Every Day",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1,
+      "position": [200, 300]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "http://backend:8080/api/integrations/n8n/dashboard",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [{ "name": "X-N8N-Secret", "value": "={{ $env.N8N_SHARED_SECRET }}" }]
+        },
+        "options": {}
+      },
+      "name": "Fetch Dashboard",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "position": [440, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "const d = $json.data ?? {};\nconst report = `گزارش فروش روزانه Vieux Store\\nسفارش‌ها: ${d.totalOrders ?? 0}\\nسفارش‌های پرداخت‌شده: ${d.paidOrders ?? 0}\\nدرآمد پرداخت‌شده: ${d.paidRevenue ?? 0} ${d.revenueCurrency ?? 'IRR'}\\nمیانگین سفارش: ${d.averageOrderValue ?? 0}`;\nreturn [{ json: { message: report } }];"
+      },
+      "name": "Compose Report",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [680, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://backend:8080/api/integrations/n8n/report",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [{ "name": "X-N8N-Secret", "value": "={{ $env.N8N_SHARED_SECRET }}" }]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ message: $json.message }) }}",
+        "options": {}
+      },
+      "name": "Store Report",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "position": [920, 300]
+    }
+  ],
+  "connections": {
+    "Every Day": { "main": [[{ "node": "Fetch Dashboard", "type": "main", "index": 0 }]] },
+    "Fetch Dashboard": { "main": [[{ "node": "Compose Report", "type": "main", "index": 0 }]] },
+    "Compose Report": { "main": [[{ "node": "Store Report", "type": "main", "index": 0 }]] }
+  },
+  "active": true,
+  "settings": {},
+  "versionId": "2"
+}

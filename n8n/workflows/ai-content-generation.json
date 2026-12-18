@@ -1,0 +1,89 @@
+{
+  "name": "AI Content Generation",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": { "interval": [{ "field": "hours", "hoursInterval": 6 }] }
+      },
+      "name": "Every 6 hours",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1,
+      "position": [200, 300]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "http://backend:8080/api/integrations/n8n/products?limit=20",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [{ "name": "X-N8N-Secret", "value": "={{ $env.N8N_SHARED_SECRET }}" }]
+        },
+        "options": {}
+      },
+      "name": "Fetch Products",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "position": [440, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "const items = $json.data ?? [];\nreturn items.filter(p => !p.description).map(p => ({ json: { productId: p.id, productTitle: p.title, attributes: {} } }));"
+      },
+      "name": "Select Missing Descriptions",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [680, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://backend:8080/api/ai/description",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ productTitle: $json.productTitle, attributes: $json.attributes }) }}",
+        "options": {}
+      },
+      "name": "Generate Description",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "position": [920, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "const productId = $('Select Missing Descriptions').item.json.productId;\nconst description = $json.data?.text ?? '';\nreturn [{ json: { productId, description } }];"
+      },
+      "name": "Prepare Update",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1160, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=http://backend:8080/api/integrations/n8n/products/{{ $json.productId }}/description",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [{ "name": "X-N8N-Secret", "value": "={{ $env.N8N_SHARED_SECRET }}" }]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ description: $json.description }) }}",
+        "options": {}
+      },
+      "name": "Save Description",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "position": [1400, 300]
+    }
+  ],
+  "connections": {
+    "Every 6 hours": { "main": [[{ "node": "Fetch Products", "type": "main", "index": 0 }]] },
+    "Fetch Products": { "main": [[{ "node": "Select Missing Descriptions", "type": "main", "index": 0 }]] },
+    "Select Missing Descriptions": { "main": [[{ "node": "Generate Description", "type": "main", "index": 0 }]] },
+    "Generate Description": { "main": [[{ "node": "Prepare Update", "type": "main", "index": 0 }]] },
+    "Prepare Update": { "main": [[{ "node": "Save Description", "type": "main", "index": 0 }]] }
+  },
+  "active": true,
+  "settings": {},
+  "versionId": "2"
+}

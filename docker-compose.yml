@@ -1,0 +1,174 @@
+services:
+  oracle:
+    image: gvenzl/oracle-free:23-slim
+    container_name: ecommerce-oracle
+    environment:
+      ORACLE_PASSWORD: ${ORACLE_SYSTEM_PASSWORD:?ORACLE_SYSTEM_PASSWORD is required}
+      APP_USER: ecommerce_app
+      APP_USER_PASSWORD: ${ORACLE_DB_PASSWORD:?ORACLE_DB_PASSWORD is required}
+    ports:
+      - "127.0.0.1:${ORACLE_HOST_PORT:-1523}:1521"
+    volumes:
+      - oracle-data:/opt/oracle/oradata
+    healthcheck:
+      test: ["CMD", "healthcheck.sh"]
+      interval: 20s
+      timeout: 10s
+      retries: 40
+    restart: unless-stopped
+
+  db-bootstrap:
+    image: gvenzl/oracle-free:23-slim
+    container_name: ecommerce-db-bootstrap
+    depends_on:
+      oracle:
+        condition: service_healthy
+    volumes:
+      - ./sql-scripts/security-setup:/sql:ro
+    entrypoint: ["bash", "-lc"]
+    command:
+      - |
+        "$${ORACLE_HOME}/bin/sqlplus" -s "system/${ORACLE_SYSTEM_PASSWORD:?ORACLE_SYSTEM_PASSWORD is required}@oracle:1521/FREEPDB1" @/sql/bootstrap_fresh_database.sql "${ORACLE_MIGRATOR_PASSWORD:?ORACLE_MIGRATOR_PASSWORD is required}" "${SCHEMA_PASSWORD:?SCHEMA_PASSWORD is required}"
+    restart: "no"
+
+  migrator:
+    build:
+      context: .
+      dockerfile: db-migrator/Dockerfile
+    container_name: ecommerce-migrator
+    depends_on:
+      db-bootstrap:
+        condition: service_completed_successfully
+    environment:
+      ORACLE_DB_URL: jdbc:oracle:thin:@oracle:1521/FREEPDB1
+      ORACLE_MIGRATOR_PASSWORD: ${ORACLE_MIGRATOR_PASSWORD:?ORACLE_MIGRATOR_PASSWORD is required}
+      MIGRATOR_REPAIR: "true"
+    restart: "no"
+
+  db-grant:
+    image: gvenzl/oracle-free:23-slim
+    container_name: ecommerce-db-grant
+    depends_on:
+      migrator:
+        condition: service_completed_successfully
+    volumes:
+      - ./sql-scripts/security-setup:/sql:ro
+    entrypoint: ["bash", "-lc"]
+    command:
+      - |
+        "$${ORACLE_HOME}/bin/sqlplus" -s "system/${ORACLE_SYSTEM_PASSWORD:?ORACLE_SYSTEM_PASSWORD is required}@oracle:1521/FREEPDB1" @/sql/grant_app_privileges_system.sql
+    restart: "no"
+
+  ollama:
+    image: ollama/ollama:latest
+    container_name: ecommerce-ollama
+    volumes:
+      - ollama-data:/root/.ollama
+    restart: unless-stopped
+
+  n8n-import:
+    image: n8nio/n8n:latest
+    container_name: ecommerce-n8n-import
+    environment:
+      N8N_ENCRYPTION_KEY: ${N8N_ENCRYPTION_KEY:?N8N_ENCRYPTION_KEY is required}
+    volumes:
+      - n8n-data:/home/node/.n8n
+      - ./n8n/workflows:/home/node/workflows:ro
+      - ./n8n/docker/import-workflows.sh:/home/node/import-workflows.sh:ro
+    entrypoint: ["sh", "/home/node/import-workflows.sh"]
+    restart: "no"
+
+  n8n:
+    image: n8nio/n8n:latest
+    container_name: ecommerce-n8n
+    ports:
+      - "127.0.0.1:${N8N_HOST_PORT:-5678}:5678"
+    environment:
+      GENERIC_TIMEZONE: Asia/Tehran
+      TZ: Asia/Tehran
+      N8N_ENCRYPTION_KEY: ${N8N_ENCRYPTION_KEY:?N8N_ENCRYPTION_KEY is required}
+      N8N_BLOCK_ENV_ACCESS_IN_NODE: "false"
+      N8N_SHARED_SECRET: ${N8N_SHARED_SECRET:?N8N_SHARED_SECRET is required}
+      N8N_SECURE_COOKIE: "false"
+      N8N_DIAGNOSTICS_ENABLED: "false"
+      WEBHOOK_URL: ${N8N_WEBHOOK_URL:-http://localhost:5678/}
+    volumes:
+      - n8n-data:/home/node/.n8n
+    depends_on:
+      n8n-import:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD-SHELL", "wget --spider -q http://localhost:5678/healthz || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+
+  backend:
+    build:
+      context: .
+      dockerfile: backend.Dockerfile
+    container_name: ecommerce-backend
+    environment:
+      SPRING_PROFILES_ACTIVE: docker
+      SERVER_PORT: "8080"
+      ORACLE_DB_URL: jdbc:oracle:thin:@oracle:1521/FREEPDB1
+      ORACLE_DB_USERNAME: ecommerce_app
+      ORACLE_DB_PASSWORD: ${ORACLE_DB_PASSWORD:?ORACLE_DB_PASSWORD is required}
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required}
+      MEDIA_DIRECTORY: /data/uploads
+      DEMO_SEED: ${DEMO_SEED:-false}
+      ADMIN_PHONE: ${ADMIN_PHONE:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      IAM_REQUIRE_OTP: ${IAM_REQUIRE_OTP:-true}
+      IAM_EXPOSE_OTP: ${IAM_EXPOSE_OTP:-false}
+      OLLAMA_BASE_URL: http://ollama:11434
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-llama3.1}
+      LLM_BASE_URL: ${LLM_BASE_URL:-https://openrouter.ai/api/v1}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      LLM_MODEL: ${LLM_MODEL:-nvidia/nemotron-3.5-lightning:free}
+      LLM_FALLBACK_MODEL: ${LLM_FALLBACK_MODEL:-google/gemma-4-31b-it:free,z-ai/glm-5.3:free}
+      LLM_REFERER: ${LLM_REFERER:-https://vieux-store.local}
+      IMAGE_BASE_URL: ${IMAGE_BASE_URL:-https://api.openai.com/v1}
+      IMAGE_API_KEY: ${IMAGE_API_KEY:-}
+      IMAGE_MODEL: ${IMAGE_MODEL:-gpt-image-1}
+      SMS_BASE_URL: ${SMS_BASE_URL:-}
+      SMS_API_KEY: ${SMS_API_KEY:-}
+      SMS_SENDER: ${SMS_SENDER:-}
+      TELEGRAM_ENABLED: ${TELEGRAM_ENABLED:-true}
+      TELEGRAM_DEV_MODE: ${TELEGRAM_DEV_MODE:-false}
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      TELEGRAM_BOT_USERNAME: ${TELEGRAM_BOT_USERNAME:-}
+      TELEGRAM_WEBHOOK_SECRET: ${TELEGRAM_WEBHOOK_SECRET:-}
+      TELEGRAM_POLLING_ENABLED: ${TELEGRAM_POLLING_ENABLED:-true}
+      TELEGRAM_ADMIN_CHAT_ID: ${TELEGRAM_ADMIN_CHAT_ID:-0}
+      N8N_ENABLED: ${N8N_ENABLED:-true}
+      N8N_WEBHOOK_BASE_URL: http://n8n:5678/webhook
+      N8N_SHARED_SECRET: ${N8N_SHARED_SECRET:?N8N_SHARED_SECRET is required}
+    volumes:
+      - media-data:/data/uploads
+    ports:
+      - "127.0.0.1:${BACKEND_HOST_PORT:-8080}:8080"
+    depends_on:
+      db-grant:
+        condition: service_completed_successfully
+      ollama:
+        condition: service_started
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: ecommerce-frontend
+    ports:
+      - "127.0.0.1:${FRONTEND_HOST_PORT:-5173}:80"
+    depends_on:
+      - backend
+    restart: unless-stopped
+
+volumes:
+  oracle-data:
+  media-data:
+  ollama-data:
+  n8n-data:

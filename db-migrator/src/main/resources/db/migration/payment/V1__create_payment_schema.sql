@@ -1,0 +1,44 @@
+CREATE TABLE PAYMENT.PAYMENT_TRANSACTION (
+    ID                      RAW(16)             DEFAULT SYS_GUID()  NOT NULL,
+    ORDER_REF_ID            RAW(16)                                 NOT NULL,
+    GATEWAY_TYPE            VARCHAR2(30  CHAR)                      NOT NULL,
+    GATEWAY_REFERENCE_ID    VARCHAR2(100 CHAR)                          NULL,
+    AMOUNT                  NUMBER(19,0)                            NOT NULL,
+    CURRENCY                VARCHAR2(3   CHAR)  DEFAULT 'IRR'       NOT NULL,
+    PAYMENT_STATUS          VARCHAR2(20  CHAR)  DEFAULT 'INITIATED' NOT NULL,
+    VERSION                 NUMBER(10,0)        DEFAULT 0           NOT NULL,
+
+    CREATED_AT      TIMESTAMP(6) WITH TIME ZONE     DEFAULT SYSTIMESTAMP NOT NULL,
+    CREATED_BY      RAW(16)                                                 NULL,
+    UPDATED_AT      TIMESTAMP(6) WITH TIME ZONE                             NULL,
+    UPDATED_BY      RAW(16)                                                 NULL,
+    DELETED_AT      TIMESTAMP(6) WITH TIME ZONE                             NULL,
+
+    CONSTRAINT PK_PAYMENT_TRANSACTION               PRIMARY KEY (ID),
+    CONSTRAINT CK_PAYMENT_TXN_GATEWAY_TYPE          CHECK       (GATEWAY_TYPE IN (
+        'BEHPARDAKHT_MELLAT','SEP','SADAD','WALLET'
+    )),
+    CONSTRAINT CK_PAYMENT_TXN_PAYMENT_STATUS        CHECK       (PAYMENT_STATUS IN (
+        'INITIATED','SUCCEEDED','FAILED','CANCELLED'
+    ))
+);
+
+CREATE INDEX IDX_PAYMENT_TXN_ORDER_REF      ON PAYMENT.PAYMENT_TRANSACTION (ORDER_REF_ID);
+
+CREATE INDEX IDX_PAYMENT_TXN_GATEWAY_REF    ON PAYMENT.PAYMENT_TRANSACTION (GATEWAY_REFERENCE_ID);
+
+CREATE TABLE PAYMENT.PAYMENT_WEBHOOK_LOG (
+    ID                      RAW(16)                         DEFAULT SYS_GUID()  NOT NULL,
+    PAYMENT_TRANSACTION_ID  RAW(16)                                             NOT NULL,
+    RAW_PAYLOAD             JSON                                                NOT NULL,
+    SIGNATURE_VALID         NUMBER(1)                                           NOT NULL,
+    RECEIVED_AT             TIMESTAMP(6) WITH TIME ZONE     DEFAULT SYSTIMESTAMP NOT NULL,
+
+    CONSTRAINT PK_PAYMENT_WEBHOOK_LOG               PRIMARY KEY (ID),
+    CONSTRAINT FK_WEBHOOK_LOG_PAYMENT_TXN           FOREIGN KEY (PAYMENT_TRANSACTION_ID)
+                                                        REFERENCES PAYMENT.PAYMENT_TRANSACTION (ID),
+    CONSTRAINT CK_WEBHOOK_LOG_SIGNATURE_VALID       CHECK       (SIGNATURE_VALID IN (0,1))
+);
+
+CREATE INDEX IDX_WEBHOOK_LOG_TXN ON PAYMENT.PAYMENT_WEBHOOK_LOG (PAYMENT_TRANSACTION_ID);
+

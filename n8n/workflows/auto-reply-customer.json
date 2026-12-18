@@ -1,0 +1,60 @@
+{
+  "name": "Auto Reply Customer",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "customer-question",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "name": "Question Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "position": [200, 300],
+      "webhookId": "customer-question"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://backend:8080/api/ai/chat",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ question: $json.body.question, productTitle: $json.body.productTitle, productDescription: $json.body.productDescription, history: $json.body.history ?? [] }) }}",
+        "options": {}
+      },
+      "name": "Ask AI",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "position": [440, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "const answer = $json.data?.answer ?? 'در حال حاضر پاسخی یافت نشد.';\nreturn [{ json: { answer } }];"
+      },
+      "name": "Format Answer",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [680, 300]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ answer: $json.answer }) }}",
+        "options": {}
+      },
+      "name": "Respond",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [920, 300]
+    }
+  ],
+  "connections": {
+    "Question Webhook": { "main": [[{ "node": "Ask AI", "type": "main", "index": 0 }]] },
+    "Ask AI": { "main": [[{ "node": "Format Answer", "type": "main", "index": 0 }]] },
+    "Format Answer": { "main": [[{ "node": "Respond", "type": "main", "index": 0 }]] }
+  },
+  "active": true,
+  "settings": {},
+  "versionId": "2"
+}

@@ -1,0 +1,117 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-starter-parent</artifactId>
+
+        <version>4.1.0</version>
+        <relativePath/>
+    </parent>
+
+    <groupId>ir.platform</groupId>
+    <artifactId>ecommerce-platform</artifactId>
+    <version>0.1.0-SNAPSHOT</version>
+    <packaging>pom</packaging>
+
+    <name>ecommerce-platform</name>
+    <description>Hybrid Marketplace Platform - Modular Monolith (Skeleton)</description>
+
+    <properties>
+        <java.version>25</java.version>
+        <maven.compiler.release>25</maven.compiler.release>
+        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+
+        <mapstruct.version>1.6.3</mapstruct.version>
+        <spring-security.version>7.1.1</spring-security.version>
+    </properties>
+
+    <dependencyManagement>
+        <dependencies>
+
+            <dependency>
+                <groupId>org.mapstruct</groupId>
+                <artifactId>mapstruct</artifactId>
+                <version>${mapstruct.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.mapstruct</groupId>
+                <artifactId>mapstruct-processor</artifactId>
+                <version>${mapstruct.version}</version>
+            </dependency>
+        </dependencies>
+    </dependencyManagement>
+
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-compiler-plugin</artifactId>
+                <configuration>
+                    <annotationProcessorPaths>
+                        <path>
+                            <groupId>org.mapstruct</groupId>
+                            <artifactId>mapstruct-processor</artifactId>
+                            <version>${mapstruct.version}</version>
+                        </path>
+                    </annotationProcessorPaths>
+                </configuration>
+            </plugin>
+        </plugins>
+    </build>
+
+    <modules>
+        <module>module-shared-kernel</module>
+
+        <module>module-iam-contracts</module>
+        <module>module-iam-core</module>
+
+        <module>module-vendor-contracts</module>
+        <module>module-vendor-core</module>
+
+        <module>module-catalog-contracts</module>
+        <module>module-catalog-core</module>
+
+        <module>module-inventory-contracts</module>
+        <module>module-inventory-core</module>
+
+        <module>module-pricing-contracts</module>
+        <module>module-pricing-core</module>
+
+        <module>module-cart-contracts</module>
+        <module>module-cart-core</module>
+
+        <module>module-order-contracts</module>
+        <module>module-order-core</module>
+
+        <module>module-payment-contracts</module>
+        <module>module-payment-core</module>
+
+        <module>module-returns-contracts</module>
+        <module>module-returns-core</module>
+
+        <module>module-wallet-contracts</module>
+        <module>module-wallet-core</module>
+
+        <module>module-review-contracts</module>
+        <module>module-review-core</module>
+
+        <module>module-notification-contracts</module>
+        <module>module-notification-core</module>
+
+        <module>module-search-contracts</module>
+        <module>module-search-core</module>
+
+        <module>module-ai-contracts</module>
+        <module>module-ai-core</module>
+
+        <module>module-admin-contracts</module>
+        <module>module-admin-core</module>
+
+        <module>app-bootstrap</module>
+        <module>db-migrator</module>
+    </modules>
+</project>

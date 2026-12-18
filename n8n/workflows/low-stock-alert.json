@@ -1,0 +1,64 @@
+{
+  "name": "Low Stock Alert",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": { "interval": [{ "field": "minutes", "minutesInterval": 30 }] }
+      },
+      "name": "Every 30 min",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1,
+      "position": [200, 300]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "http://backend:8080/api/integrations/n8n/low-stock",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [{ "name": "X-N8N-Secret", "value": "={{ $env.N8N_SHARED_SECRET }}" }]
+        },
+        "options": {}
+      },
+      "name": "Fetch Low Stock",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "position": [440, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "const items = $json.data ?? [];\nif (items.length === 0) { return []; }\nconst lines = items.map(i => `• ${i.sku}: موجودی ${i.availableQuantity} (آستانه ${i.lowStockThreshold})`);\nreturn [{ json: { message: `هشدار کمبود موجودی Vieux Store:\\n${lines.join('\\n')}` } }];"
+      },
+      "name": "Compose Alert",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [680, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://backend:8080/api/integrations/n8n/report",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [{ "name": "X-N8N-Secret", "value": "={{ $env.N8N_SHARED_SECRET }}" }]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ message: $json.message }) }}",
+        "options": {}
+      },
+      "name": "Store Alert",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "position": [920, 300]
+    }
+  ],
+  "connections": {
+    "Every 30 min": { "main": [[{ "node": "Fetch Low Stock", "type": "main", "index": 0 }]] },
+    "Fetch Low Stock": { "main": [[{ "node": "Compose Alert", "type": "main", "index": 0 }]] },
+    "Compose Alert": { "main": [[{ "node": "Store Alert", "type": "main", "index": 0 }]] }
+  },
+  "active": true,
+  "settings": {},
+  "versionId": "2"
+}

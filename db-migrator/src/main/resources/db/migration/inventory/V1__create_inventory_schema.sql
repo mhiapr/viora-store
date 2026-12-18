@@ -1,0 +1,66 @@
+CREATE TABLE INVENTORY.WAREHOUSE (
+    ID          RAW(16)             DEFAULT SYS_GUID()  NOT NULL,
+    NAME        VARCHAR2(150 CHAR)                      NOT NULL,
+    CITY        VARCHAR2(100 CHAR)                      NOT NULL,
+    ADDRESS     VARCHAR2(500 CHAR)                      NOT NULL,
+    IS_ACTIVE   NUMBER(1)           DEFAULT 1           NOT NULL,
+
+    CREATED_AT      TIMESTAMP(6) WITH TIME ZONE     DEFAULT SYSTIMESTAMP NOT NULL,
+    CREATED_BY      RAW(16)                                                 NULL,
+    UPDATED_AT      TIMESTAMP(6) WITH TIME ZONE                             NULL,
+    UPDATED_BY      RAW(16)                                                 NULL,
+    DELETED_AT      TIMESTAMP(6) WITH TIME ZONE                             NULL,
+
+    CONSTRAINT PK_WAREHOUSE             PRIMARY KEY (ID),
+    CONSTRAINT UQ_WAREHOUSE_NAME        UNIQUE      (NAME),
+    CONSTRAINT CK_WAREHOUSE_IS_ACTIVE   CHECK       (IS_ACTIVE IN (0,1))
+);
+
+CREATE TABLE INVENTORY.STOCK_ITEM (
+    ID                      RAW(16)             DEFAULT SYS_GUID()  NOT NULL,
+    WAREHOUSE_ID            RAW(16)                                 NOT NULL,
+    SKU                     VARCHAR2(64  CHAR)                      NOT NULL,
+    QUANTITY_ON_HAND        NUMBER(10,0)                            NOT NULL,
+    QUANTITY_RESERVED       NUMBER(10,0)        DEFAULT 0           NOT NULL,
+    LOW_STOCK_THRESHOLD     NUMBER(10,0)        DEFAULT 5           NOT NULL,
+    VERSION                 NUMBER(10,0)        DEFAULT 0           NOT NULL,
+
+    CREATED_AT      TIMESTAMP(6) WITH TIME ZONE     DEFAULT SYSTIMESTAMP NOT NULL,
+    CREATED_BY      RAW(16)                                                 NULL,
+    UPDATED_AT      TIMESTAMP(6) WITH TIME ZONE                             NULL,
+    UPDATED_BY      RAW(16)                                                 NULL,
+    DELETED_AT      TIMESTAMP(6) WITH TIME ZONE                             NULL,
+
+    CONSTRAINT PK_STOCK_ITEM                    PRIMARY KEY (ID),
+    CONSTRAINT UQ_STOCK_ITEM_WH_SKU             UNIQUE      (WAREHOUSE_ID, SKU),
+    CONSTRAINT FK_STOCK_ITEM_WAREHOUSE          FOREIGN KEY (WAREHOUSE_ID) REFERENCES INVENTORY.WAREHOUSE (ID),
+    CONSTRAINT CK_STOCK_QTY_ON_HAND             CHECK       (QUANTITY_ON_HAND   >= 0),
+    CONSTRAINT CK_STOCK_QTY_RESERVED            CHECK       (QUANTITY_RESERVED  >= 0),
+    CONSTRAINT CK_STOCK_RESERVED_LE_ONHAND      CHECK       (QUANTITY_RESERVED  <= QUANTITY_ON_HAND)
+);
+
+CREATE INDEX IDX_STOCK_ITEM_SKU ON INVENTORY.STOCK_ITEM (SKU);
+
+CREATE INDEX IDX_STOCK_ITEM_LOW ON INVENTORY.STOCK_ITEM (WAREHOUSE_ID, QUANTITY_ON_HAND);
+
+CREATE TABLE INVENTORY.STOCK_RESERVATION (
+    ID                  RAW(16)                         DEFAULT SYS_GUID()  NOT NULL,
+    STOCK_ITEM_ID       RAW(16)                                             NOT NULL,
+    CART_ITEM_REF_ID    RAW(16)                                                 NULL,
+    QUANTITY            NUMBER(10,0)                                        NOT NULL,
+    STATUS              VARCHAR2(20  CHAR)              DEFAULT 'ACTIVE'    NOT NULL,
+    EXPIRES_AT          TIMESTAMP(6) WITH TIME ZONE                         NOT NULL,
+    CREATED_AT          TIMESTAMP(6) WITH TIME ZONE     DEFAULT SYSTIMESTAMP NOT NULL,
+    RESOLVED_AT         TIMESTAMP(6) WITH TIME ZONE                             NULL,
+
+    CONSTRAINT PK_STOCK_RESERVATION                 PRIMARY KEY (ID),
+    CONSTRAINT FK_STOCK_RESERVATION_STOCK_ITEM      FOREIGN KEY (STOCK_ITEM_ID) REFERENCES INVENTORY.STOCK_ITEM (ID),
+    CONSTRAINT CK_STOCK_RESV_QTY                    CHECK       (QUANTITY > 0),
+    CONSTRAINT CK_STOCK_RESERVATION_STATUS          CHECK       (STATUS IN ('ACTIVE','CONSUMED','EXPIRED','RELEASED'))
+);
+
+CREATE INDEX IDX_STOCK_RESV_ITEM        ON INVENTORY.STOCK_RESERVATION (STOCK_ITEM_ID);
+CREATE INDEX IDX_STOCK_RESV_STATUS_EXP  ON INVENTORY.STOCK_RESERVATION (STATUS, EXPIRES_AT);
+
+CREATE INDEX IDX_STOCK_RESV_CART_REF    ON INVENTORY.STOCK_RESERVATION (CART_ITEM_REF_ID);
+

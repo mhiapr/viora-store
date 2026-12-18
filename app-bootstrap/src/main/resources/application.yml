@@ -1,0 +1,74 @@
+spring:
+  application:
+    name: ecommerce-platform
+  config:
+    import: optional:file:.env[.properties]
+  profiles:
+    active: local
+  servlet:
+    multipart:
+      max-file-size: 5MB
+      max-request-size: 6MB
+
+server:
+  port: 8080
+
+app:
+  security:
+    jwt:
+      secret: ${JWT_SECRET:?JWT_SECRET is required}
+      access-token-ttl-seconds: 3600
+  ai:
+    ollama:
+      base-url: ${OLLAMA_BASE_URL:http://localhost:11434}
+      model: ${OLLAMA_MODEL:llama3.1}
+    llm:
+      base-url: ${LLM_BASE_URL:https://openrouter.ai/api/v1}
+      api-key: ${LLM_API_KEY:${OPENROUTER_API_KEY:}}
+      model: ${LLM_MODEL:nvidia/nemotron-3.5-lightning:free}
+      fallback-model: ${LLM_FALLBACK_MODEL:google/gemma-4-31b-it:free,z-ai/glm-5.3:free,nvidia/nemotron-3-ultra-550b-a55b:free}
+      timeout-seconds: ${LLM_TIMEOUT_SECONDS:45}
+      referer: ${LLM_REFERER:https://vieux-store.local}
+      title: ${LLM_TITLE:Vieux Store}
+    rerank:
+      model: ${LLM_RERANK_MODEL:nvidia/nemotron-3.5-rerank-8b:free}
+    image:
+      base-url: ${IMAGE_BASE_URL:https://api.openai.com/v1}
+      api-key: ${IMAGE_API_KEY:}
+      model: ${IMAGE_MODEL:gpt-image-1}
+      timeout-seconds: ${IMAGE_TIMEOUT_SECONDS:90}
+  iam:
+    require-otp: ${IAM_REQUIRE_OTP:true}
+    expose-otp-code: ${IAM_EXPOSE_OTP:false}
+  media:
+    directory: ${MEDIA_DIRECTORY:uploads}
+  sms:
+    base-url: ${SMS_BASE_URL:}
+    api-key: ${SMS_API_KEY:}
+    sender: ${SMS_SENDER:}
+  telegram:
+    enabled: ${TELEGRAM_ENABLED:true}
+    dev-mode: ${TELEGRAM_DEV_MODE:false}
+    base-url: ${TELEGRAM_BASE_URL:https://api.telegram.org}
+    bot-token: ${TELEGRAM_BOT_TOKEN:}
+    bot-username: ${TELEGRAM_BOT_USERNAME:}
+    webhook-secret: ${TELEGRAM_WEBHOOK_SECRET:}
+    polling-enabled: ${TELEGRAM_POLLING_ENABLED:true}
+    poll-interval-ms: ${TELEGRAM_POLL_INTERVAL_MS:3000}
+    link-code-ttl-minutes: ${TELEGRAM_LINK_TTL_MINUTES:15}
+    low-stock-threshold: ${TELEGRAM_LOW_STOCK_THRESHOLD:5}
+    timeout-seconds: ${TELEGRAM_TIMEOUT_SECONDS:15}
+    admin-chat-id: ${TELEGRAM_ADMIN_CHAT_ID:0}
+  n8n:
+    enabled: ${N8N_ENABLED:false}
+    webhook-base-url: ${N8N_WEBHOOK_BASE_URL:http://localhost:5678/webhook}
+    secret: ${N8N_SHARED_SECRET:}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,conditions
+  endpoint:
+    health:
+      show-details: when-authorized

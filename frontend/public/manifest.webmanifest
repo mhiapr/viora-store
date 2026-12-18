@@ -1,0 +1,24 @@
+{
+  "name": "Vieux Store",
+  "short_name": "Vieux",
+  "description": "Online clothing store with smart shopping assistant",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0b1020",
+  "theme_color": "#c9486b",
+  "dir": "rtl",
+  "lang": "fa",
+  "icons": [
+    {
+      "src": "/logo.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ],
+  "shortcuts": [
+    { "name": "Products", "url": "/products" },
+    { "name": "Cart", "url": "/cart" },
+    { "name": "Assistant", "url": "/assistant" }
+  ]
+}
