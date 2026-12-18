@@ -1,8 +1,6 @@
 FROM maven:3.9-eclipse-temurin-25 AS build
 WORKDIR /workspace
-COPY pom.xml .
-COPY module-shared-kernel module-shared-kernel
-COPY db-migrator db-migrator
+COPY . .
 RUN mvn -q -DskipTests -pl db-migrator -am package
 
 FROM eclipse-temurin:25-jre
